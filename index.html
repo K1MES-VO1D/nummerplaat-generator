@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8-bit Nummerplaat Generator</title>
+<style>
+  body{margin:0;min-height:100vh;background:#1a1c2c;color:#f4f4f4;font-family:'Courier New',monospace;font-weight:bold;
+    display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px;box-sizing:border-box}
+  h1{font-size:22px;color:#ffcd75;text-align:center;letter-spacing:2px}
+  canvas{image-rendering:pixelated;width:min(92vw,640px);height:auto;border:4px solid #333c57;background:#333c57}
+  .panel{background:#29366f;border:4px solid #3b5dc9;padding:16px;width:min(92vw,640px);box-sizing:border-box;font-size:15px;line-height:1.6}
+  input[type=range]{width:100%;accent-color:#ffcd75}
+  .steps{display:flex;justify-content:space-between;font-size:12px}
+  button{font:inherit;padding:10px 16px;background:#38b764;color:#fff;border:4px solid #257179;cursor:pointer;margin-top:8px}
+  button:active{transform:translateY(2px)}
+  #desc{color:#a7f070;min-height:3em}
+</style>
+</head>
+<body>
+<h1>8-BIT NUMMERPLAAT GENERATOR</h1>
+<canvas id="c" width="104" height="26"></canvas>
+<div class="panel">
+  MOEILIJKHEID: <span id="lvl"></span>
+  <input id="s" type="range" min="1" max="5" step="1" value="1">
+  <div class="steps"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+  <p id="desc"></p>
+  <button id="gen">NIEUWE PLAAT</button>
+  <button id="dl" style="background:#3b5dc9;border-color:#29366f">OPSLAAN PNG</button>
+</div>
+
+<script>
+// Nederlandse kentekens: geen klinkers, geen C, M, Q
+const CONS = 'BDFGHJKLNPRSTVXZ';
+const rl = () => CONS[Math.random()*CONS.length|0];
+const rd = () => Math.random()*10|0;
+const pick = a => a[Math.random()*a.length|0];
+
+// L = letter, D = cijfer (echte sidecodes)
+const SIDECODES = {
+  easy:   ['DD-LL-LL','DD-DD-LL','LL-DD-DD'],
+  normal: ['DD-LL-DD','LL-DD-LL','LL-LL-DD','D-LLL-DD','LL-DDD-L'],
+  hard:   ['DD-LLL-D','L-DDD-LL','LLL-DD-L','L-DD-LLL']
+};
+// taxi: blauwe plaat, begint met "T" gevolgd door een patroon
+const TAXI = {
+  easy: ['LL-DD-DD','DD-DD-LL'],
+  hard: ['L-DDD-LL','LLL-DD-L','DD-LLL-D']
+};
+const LEVELS = {
+  1:{name:'GEEL - MAKKELIJK', desc:'Gele plaat, simpel patroon, weinig verwarrende tekens.', taxi:false, set:'easy',   conf:0},
+  2:{name:'GEEL - GEMIDDELD', desc:'Gele plaat met gangbare sidecodes.',                       taxi:false, set:'normal', conf:0},
+  3:{name:'TAXI',             desc:'Blauwe taxiplaat met simpel patroon.',                     taxi:true,  set:'easy',   conf:0},
+  4:{name:'TAXI - MOEILIJK',  desc:'Taxiplaat, moeilijker patroon en lastige tekens (B/8, D/0, S/5).', taxi:true, set:'hard', conf:1},
+  5:{name:'EXTREEM',          desc:'Taxi of geel, moeilijkste patronen, veel verwarrende tekens.',    taxi:null, set:'hard', conf:2}
+};
+
+function fill(pattern, conf){
+  return pattern.split('').map(ch => {
+    if(ch==='-') return ch;
+    const d = ch==='D';
+    if(conf && Math.random() < .35*conf) return d ? pick('8056') : pick('BDSZ');
+    return d ? rd() : rl();
+  }).join('');
+}
+
+// 5x7 pixel font
+const FONT = {
+ '0':'01110 10001 10011 10101 11001 10001 01110','1':'00100 01100 00100 00100 00100 00100 01110',
+ '2':'01110 10001 00001 00010 00100 01000 11111','3':'11110 00001 00001 01110 00001 00001 11110',
+ '4':'00010 00110 01010 10010 11111 00010 00010','5':'11111 10000 11110 00001 00001 10001 01110',
+ '6':'00110 01000 10000 11110 10001 10001 01110','7':'11111 00001 00010 00100 01000 01000 01000',
+ '8':'01110 10001 10001 01110 10001 10001 01110','9':'01110 10001 10001 01111 00001 00010 01100',
+ 'B':'11110 10001 10001 11110 10001 10001 11110','D':'11110 10001 10001 10001 10001 10001 11110',
+ 'F':'11111 10000 10000 11110 10000 10000 10000','G':'01110 10001 10000 10111 10001 10001 01111',
+ 'H':'10001 10001 10001 11111 10001 10001 10001','J':'00111 00010 00010 00010 00010 10010 01100',
+ 'K':'10001 10010 10100 11000 10100 10010 10001','L':'10000 10000 10000 10000 10000 10000 11111',
+ 'N':'10001 11001 10101 10011 10001 10001 10001','P':'11110 10001 10001 11110 10000 10000 10000',
+ 'R':'11110 10001 10001 11110 10100 10010 10001','S':'01111 10000 10000 01110 00001 00001 11110',
+ 'T':'11111 00100 00100 00100 00100 00100 00100','V':'10001 10001 10001 10001 10001 01010 00100',
+ 'X':'10001 10001 01010 00100 01010 10001 10001','Z':'11111 00001 00010 00100 01000 10000 11111',
+ '-':'00000 00000 00000 11111 00000 00000 00000'
+};
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const rect = (x,y,w,h,col) => { ctx.fillStyle=col; ctx.fillRect(x,y,w,h); };
+function glyph(ch,x,y,col){
+  FONT[ch].split(' ').forEach((row,j)=>[...row].forEach((b,i)=>{ if(b==='1') rect(x+i,y+j,1,1,col); }));
+}
+
+function draw(plate, taxi){
+  const bg = taxi ? '#2f6bd8' : '#ffd23f';
+  rect(0,0,104,26,'#1a1c2c');
+  rect(0,1,104,24,'#000');
+  rect(1,2,102,22,bg);
+  rect(1,2,12,22,'#1d3fae');                         // EU-strook
+  [[7,6],[9,7],[10,9],[10,11],[9,13],[7,14],[5,13],[4,11],[4,9],[5,7]].forEach(([x,y])=>rect(x,y,1,1,'#ffd23f'));
+  glyph('N',5,17,'#fff');
+  const w = plate.length*6 - 1;
+  let x = 14 + Math.floor((89 - w)/2);
+  [...plate].forEach(c => { glyph(c,x+1,10,'rgba(0,0,0,.35)'); glyph(c,x,9,taxi?'#fff':'#111'); x += 6; });
+}
+
+const s = document.getElementById('s');
+let current = '';
+function generate(){
+  const lv = LEVELS[s.value];
+  const taxi = lv.taxi===null ? Math.random()<.5 : lv.taxi;
+  current = fill(pick(taxi ? TAXI[lv.set==='hard'?'hard':'easy'] : SIDECODES[lv.set]), lv.conf);
+  draw(current, taxi);
+}
+function update(){
+  const lv = LEVELS[s.value];
+  document.getElementById('lvl').textContent = s.value+'/5 '+lv.name;
+  document.getElementById('desc').textContent = lv.desc;
+  generate();
+}
+s.addEventListener('input', update);
+document.getElementById('gen').addEventListener('click', generate);
+document.getElementById('dl').addEventListener('click', () => {
+  const o = document.createElement('canvas'); o.width=104*8; o.height=26*8;
+  const x = o.getContext('2d'); x.imageSmoothingEnabled=false; x.drawImage(cv,0,0,o.width,o.height);
+  const a = document.createElement('a'); a.href=o.toDataURL('image/png'); a.download='nummerplaat-'+current+'.png'; a.click();
+});
+update();
+</script>
+</body>
+</html>
